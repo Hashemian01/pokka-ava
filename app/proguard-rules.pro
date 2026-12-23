@@ -37,3 +37,9 @@
 -keep @androidx.room.Entity class *
 -dontwarn androidx.room.paging.**
 
+# Keep exported Android TextToSpeechService implementation
+-keep public class com.example.tts.PokkaTtsService {
+    public <init>();
+}
+
+

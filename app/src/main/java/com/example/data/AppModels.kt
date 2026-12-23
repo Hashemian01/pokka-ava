@@ -46,7 +46,6 @@ data class PokkaSettings(
     val defaultSaveDisplayName: String = "پوشه داخلی برنامه (Music/PokkaAva)",
     val filenamePrefix: String = "pokka_mini_fa",
     val stripEmojisAndSymbols: Boolean = true,
-    val normalizePersianDigits: Boolean = true,
     val dictionaryEnabled: Boolean = true,
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
 )

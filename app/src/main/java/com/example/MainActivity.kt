@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +45,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -106,6 +109,7 @@ private fun PokkaAvaApp(viewModel: MainViewModel) {
     val currentDestination by viewModel.currentDestination.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val uiScope = rememberCoroutineScope()
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -246,6 +250,18 @@ private fun PokkaAvaApp(viewModel: MainViewModel) {
                                 bundledFiles = bundledFiles,
                                 onPickSaveFolder = { folderPickerLauncher.launch(null) },
                                 onResetSaveFolder = viewModel::resetDefaultSaveFolder,
+                                onOpenSystemTtsSettings = {
+                                    val opened = runCatching {
+                                        context.startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+                                    }.isSuccess || runCatching {
+                                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                    }.isSuccess
+                                    if (!opened) {
+                                        uiScope.launch {
+                                            snackbarHostState.showSnackbar("باز کردن تنظیمات TTS سیستم در این دستگاه ممکن نیست.")
+                                        }
+                                    }
+                                },
                                 onUpdateFilenamePrefix = viewModel::updateFilenamePrefix,
                                 onUpdateOutputMode = viewModel::setOutputMode,
                                 onUpdateParameters = viewModel::updateParameters,

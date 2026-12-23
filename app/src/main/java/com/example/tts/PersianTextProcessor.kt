@@ -9,14 +9,6 @@ import com.example.data.local.PronunciationEntryEntity
  */
 object PersianTextProcessor {
 
-    private val arabicToPersianChars = mapOf(
-        '\u064A' to '\u06CC', // ي -> ی
-        '\u0649' to '\u06CC', // ى -> ی
-        '\u0643' to '\u06A9', // ك -> ک
-        '\u06C0' to '\u0647', // ۀ -> ه
-        '\u0629' to '\u0647', // ة -> ه
-    )
-
     private val emojiAndSymbolRegex = Regex(
         "[\\p{So}\\p{Cn}\\uD83C-\\uDBFF\\uDC00-\\uDFFF\\u2600-\\u27BF\\uFE0F\\u200D]+",
     )
@@ -27,25 +19,27 @@ object PersianTextProcessor {
         rawText: String,
         settings: PokkaSettings,
         dictionaryEntries: List<PronunciationEntryEntity>,
+    ): String = preprocess(
+        rawText = rawText,
+        stripEmojis = settings.stripEmojisAndSymbols,
+        dictionaryEnabled = settings.dictionaryEnabled,
+        dictionaryEntries = dictionaryEntries,
+    )
+
+    fun preprocess(
+        rawText: String,
+        stripEmojis: Boolean,
+        dictionaryEnabled: Boolean,
+        dictionaryEntries: List<PronunciationEntryEntity>,
     ): String {
         if (rawText.isBlank()) return ""
         var text = rawText
 
-        val sb = StringBuilder(text.length)
-        for (ch in text) {
-            sb.append(arabicToPersianChars[ch] ?: ch)
-        }
-        text = sb.toString()
-
-        if (settings.stripEmojisAndSymbols) {
+        if (stripEmojis) {
             text = emojiAndSymbolRegex.replace(text, " ")
         }
 
-        if (settings.normalizePersianDigits) {
-            text = normalizeDigits(text)
-        }
-
-        if (settings.dictionaryEnabled && dictionaryEntries.isNotEmpty()) {
+        if (dictionaryEnabled && dictionaryEntries.isNotEmpty()) {
             val active = dictionaryEntries
                 .filter { it.enabled && it.source.isNotBlank() && it.replacement.isNotBlank() }
                 .sortedByDescending { it.source.length }
@@ -62,19 +56,5 @@ object PersianTextProcessor {
         }
 
         return multiSpaceRegex.replace(text, " ").trim()
-    }
-
-    private fun normalizeDigits(input: String): String {
-        val sb = StringBuilder(input.length)
-        for (ch in input) {
-            when (ch) {
-                in '\u06F0'..'\u06F9' -> sb.append((ch - '\u06F0' + '0'.code).toChar())
-                in '\u0660'..'\u0669' -> sb.append((ch - '\u0660' + '0'.code).toChar())
-                '\u066B', '٫' -> sb.append('.')
-                '\u066C', '٬' -> Unit
-                else -> sb.append(ch)
-            }
-        }
-        return sb.toString()
     }
 }

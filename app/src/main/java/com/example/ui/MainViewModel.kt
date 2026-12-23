@@ -23,7 +23,9 @@ import com.example.tts.PersianTextProcessor
 import com.example.tts.PokkaTtsEngine
 import com.example.tts.SavedAudioResult
 import com.example.tts.SynthesisUiState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -192,13 +194,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateTextFlags(
         stripEmojis: Boolean? = null,
-        normalizeDigits: Boolean? = null,
         dictionaryEnabled: Boolean? = null,
     ) {
         viewModelScope.launch {
             settingsStore.updateTextFlags(
                 stripEmojis = stripEmojis,
-                normalizeDigits = normalizeDigits,
                 dictionaryEnabled = dictionaryEnabled,
             )
         }
@@ -341,18 +341,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _currentDestination.value = AppDestination.STUDIO
     }
 
-    fun deleteHistoryItem(item: SynthesisHistoryEntity) {
+    fun deleteHistoryItem(item: SynthesisHistoryEntity, deleteAudioFile: Boolean = false) {
         viewModelScope.launch {
-            audioStorage.deleteSavedAudio(item.savedFileUri)
+            if (deleteAudioFile) {
+                withContext(Dispatchers.IO) {
+                    audioStorage.deleteSavedAudio(item.savedFileUri)
+                }
+            }
             appDao.deleteHistory(item)
+            val msg = if (deleteAudioFile && !item.savedFileUri.isNullOrBlank()) {
+                "مورد و فایل صوتی مرتبط حذف شد."
+            } else {
+                "مورد از تاریخچه حذف شد."
+            }
+            _snackbarEvents.tryEmit(SnackbarEvent(msg))
         }
     }
 
-    fun clearAllHistory() {
+    fun clearAllHistory(deleteAudioFiles: Boolean = false) {
         viewModelScope.launch {
-            history.value.forEach { audioStorage.deleteSavedAudio(it.savedFileUri) }
+            if (deleteAudioFiles) {
+                withContext(Dispatchers.IO) {
+                    appDao.getAllHistoryOnce().forEach {
+                        audioStorage.deleteSavedAudio(it.savedFileUri)
+                    }
+                }
+            }
             appDao.clearHistory()
-            _snackbarEvents.tryEmit(SnackbarEvent("تاریخچه پاک شد."))
+            val msg = if (deleteAudioFiles) {
+                "تاریخچه و تمام فایل‌های صوتی مرتبط پاک شدند."
+            } else {
+                "تاریخچه پاک شد و فایل‌های صوتی حفظ شدند."
+            }
+            _snackbarEvents.tryEmit(SnackbarEvent(msg))
         }
     }
 

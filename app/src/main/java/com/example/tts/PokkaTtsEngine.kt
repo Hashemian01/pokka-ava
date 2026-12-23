@@ -11,9 +11,9 @@ import com.example.data.PokkaGenStats
 import com.example.data.PokkaRuntimeInfo
 import com.example.data.PokkaSettings
 import com.example.data.PokkaVoicePreset
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +22,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
-import java.util.Locale
 
 sealed interface SynthesisUiState {
     data object Idle : SynthesisUiState
@@ -44,17 +43,15 @@ sealed interface EngineAvailability {
 }
 
 /**
- * Pure-native Pokka Mini Q8 TTS engine backed exclusively by bundled libpokka_jni.so
- * (official bgub/pokka pure-Rust pokka-core runtime) and embedded pokka-mini-q8 assets.
- * Zero android.speech.tts.TextToSpeech usage. Zero internet downloads.
+ * In-app playback & WAV export facade backed by the shared [PokkaNativeHost]
+ * singleton (pure-Rust pokka-core runtime + embedded pokka-mini-q8 assets).
  */
 class PokkaTtsEngine(private val context: Context) {
 
     companion object {
-        const val SAMPLE_RATE_HZ = 24_000
+        const val SAMPLE_RATE_HZ = PokkaNativeHost.SAMPLE_RATE_HZ
     }
 
-    private val bundleManager = PokkaBundleManager(context)
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _engineAvailability = MutableStateFlow<EngineAvailability>(
@@ -72,15 +69,15 @@ class PokkaTtsEngine(private val context: Context) {
     val lastStats: StateFlow<PokkaGenStats?> = _lastStats.asStateFlow()
 
     @Volatile
-    private var nativeHandle: Long = 0L
+    private var activeTrack: AudioTrack? = null
 
     @Volatile
-    private var activeTrack: AudioTrack? = null
+    private var currentRunId: Long = 0L
 
     private var mediaPlayer: MediaPlayer? = null
     private var activeJob: Job? = null
 
-    val bundleDir: File get() = bundleManager.bundleDir
+    val bundleDir: File get() = PokkaNativeHost.bundleDir(context)
 
     init {
         initializeNativeEngine()
@@ -89,23 +86,18 @@ class PokkaTtsEngine(private val context: Context) {
     private fun initializeNativeEngine() {
         engineScope.launch {
             runCatching {
-                val dir = bundleManager.ensureUnpacked { progress, fileName ->
-                    _engineAvailability.value = EngineAvailability.Unpacking(progress, fileName)
-                    val pct = (progress * 100).toInt().coerceIn(0, 100)
-                    _activeEngineLabel.value = "آماده‌سازی آفلاین مدل: $pct٪ ($fileName)"
-                }
-
-                _engineAvailability.value = EngineAvailability.LoadingWeights
-                _activeEngineLabel.value = "در حال بارگذاری وزن‌های Q8 و ۳۰ صدا در حافظه…"
-
-                val handle = PokkaNative.nativeInit(dir.absolutePath)
-                if (handle == 0L) {
-                    error("راه‌اندازی موتور بومی Pokka Mini ناموفق بود.")
-                }
-                nativeHandle = handle
-
-                val infoJson = PokkaNative.nativeGetInfoJson(handle)
-                val info = parseRuntimeInfo(infoJson)
+                val (_, info) = PokkaNativeHost.ensureInitialized(
+                    context = context,
+                    onUnpackProgress = { progress, fileName ->
+                        _engineAvailability.value = EngineAvailability.Unpacking(progress, fileName)
+                        val pct = (progress * 100).toInt().coerceIn(0, 100)
+                        _activeEngineLabel.value = "آماده‌سازی آفلاین مدل: $pct٪ ($fileName)"
+                    },
+                    onLoadingWeights = {
+                        _engineAvailability.value = EngineAvailability.LoadingWeights
+                        _activeEngineLabel.value = "در حال بارگذاری وزن‌های Q8 و ۳۰ صدا در حافظه…"
+                    },
+                )
                 _engineAvailability.value = EngineAvailability.Ready(info)
                 _activeEngineLabel.value = "${info.version} • Rust Native • ${info.voicesCount} صدا"
             }.onFailure { err ->
@@ -117,33 +109,8 @@ class PokkaTtsEngine(private val context: Context) {
         }
     }
 
-    private fun parseRuntimeInfo(raw: String): PokkaRuntimeInfo {
-        return runCatching {
-            val obj = JSONObject(raw)
-            val arch = obj.optJSONObject("arch")
-            val defaults = obj.optJSONObject("defaults")
-            PokkaRuntimeInfo(
-                version = obj.optString("version", "pokka-mini-1.0-q8"),
-                sampleRateHz = obj.optInt("sample_rate", SAMPLE_RATE_HZ),
-                voicesCount = obj.optInt("voices_count", 30),
-                hasMimiEncoder = obj.optBoolean("has_mimi_encoder", false),
-                dModel = arch?.optInt("d_model", 640) ?: 640,
-                numLayers = arch?.optInt("num_layers", 12) ?: 12,
-                flowDim = arch?.optInt("flow_dim", 768) ?: 768,
-                flowDepth = arch?.optInt("flow_depth", 6) ?: 6,
-                cfgCoef = defaults?.optDouble("cfg_coef", 1.0)?.toFloat() ?: 1.0f,
-                lsdDecodeSteps = defaults?.optInt("lsd_decode_steps", 1) ?: 1,
-            )
-        }.getOrDefault(PokkaRuntimeInfo())
-    }
-
-    fun normalizeWithPokkaFrontend(text: String, voicePreset: PokkaVoicePreset): String {
-        val h = nativeHandle
-        if (h == 0L || text.isBlank()) return text
-        return runCatching {
-            PokkaNative.nativeNormalize(h, voicePreset.lang, voicePreset.variety, text)
-        }.getOrDefault(text)
-    }
+    fun normalizeWithPokkaFrontend(text: String, voicePreset: PokkaVoicePreset): String =
+        PokkaNativeHost.normalize(text, voicePreset)
 
     fun streamSpeak(
         processedText: String,
@@ -151,14 +118,15 @@ class PokkaTtsEngine(private val context: Context) {
         settings: PokkaSettings,
         onFinished: ((PokkaGenStats?) -> Unit)? = null,
     ): Boolean {
-        val handle = nativeHandle
-        if (handle == 0L) {
+        if (PokkaNativeHost.currentHandle() == 0L) {
             _state.value = SynthesisUiState.Error("موتور Pokka Mini هنوز در حال آماده‌سازی است.")
             return false
         }
         if (processedText.isBlank()) return false
 
         stopAll()
+        val runId = PokkaNativeHost.nextRunId()
+        currentRunId = runId
         val p = settings.parameters
 
         activeJob = engineScope.launch {
@@ -198,43 +166,57 @@ class PokkaTtsEngine(private val context: Context) {
 
             try {
                 track.play()
-                val statsJson = PokkaNative.nativeStreamSynthesize(
-                    handle = handle,
-                    text = processedText,
-                    lang = voicePreset.lang,
-                    variety = voicePreset.variety,
-                    voiceId = voicePreset.id,
-                    temp = p.temp,
-                    eosThreshold = p.eosThreshold,
-                    stepsAfterEos = p.stepsAfterEos,
-                    minStepsBeforeEos = p.minStepsBeforeEos,
-                    maxSteps = p.maxSteps,
-                    chunkFrames = p.chunkFrames,
-                    seed = p.seed,
-                ) { pcm, chunkIdx, chunkTotal ->
-                    if (activeTrack !== track) return@nativeStreamSynthesize false
-                    _state.value = SynthesisUiState.Streaming(chunkIdx, chunkTotal, totalSamples)
-                    var written = 0
-                    while (written < pcm.size && activeTrack === track) {
-                        val n = track.write(pcm, written, pcm.size - written, AudioTrack.WRITE_BLOCKING)
-                        if (n <= 0) return@nativeStreamSynthesize false
-                        written += n
+                val statsJson = PokkaNativeHost.runSerializedSynthesis(runId) { handle ->
+                    PokkaNative.nativeStreamSynthesize(
+                        handle = handle,
+                        text = processedText,
+                        lang = voicePreset.lang,
+                        variety = voicePreset.variety,
+                        voiceId = voicePreset.id,
+                        temp = p.temp,
+                        eosThreshold = p.eosThreshold,
+                        stepsAfterEos = p.stepsAfterEos,
+                        minStepsBeforeEos = p.minStepsBeforeEos,
+                        maxSteps = p.maxSteps,
+                        chunkFrames = p.chunkFrames,
+                        seed = p.seed,
+                    ) { pcm, chunkIdx, chunkTotal ->
+                        if (activeTrack !== track || PokkaNativeHost.isRunCancelled(runId)) {
+                            return@nativeStreamSynthesize false
+                        }
+                        _state.value = SynthesisUiState.Streaming(chunkIdx, chunkTotal, totalSamples)
+                        var written = 0
+                        while (written < pcm.size && activeTrack === track && !PokkaNativeHost.isRunCancelled(runId)) {
+                            val n = track.write(pcm, written, pcm.size - written, AudioTrack.WRITE_BLOCKING)
+                            if (n <= 0) return@nativeStreamSynthesize false
+                            written += n
+                        }
+                        totalSamples += pcm.size
+                        activeTrack === track && !PokkaNativeHost.isRunCancelled(runId)
                     }
-                    totalSamples += pcm.size
-                    activeTrack === track
+                }
+
+                if (statsJson == null || PokkaNativeHost.isRunCancelled(runId)) {
+                    if (currentRunId == runId) _state.value = SynthesisUiState.Idle
+                    onFinished?.invoke(null)
+                    return@launch
                 }
 
                 val parsed = parseGenStats(statsJson)
                 if (parsed.first != null) {
                     _lastStats.value = parsed.first
-                    _state.value = SynthesisUiState.Idle
+                    if (currentRunId == runId) _state.value = SynthesisUiState.Idle
                     onFinished?.invoke(parsed.first)
                 } else {
-                    _state.value = SynthesisUiState.Error(parsed.second ?: "خطا در تولید گفتار با Pokka Mini")
+                    if (currentRunId == runId) {
+                        _state.value = SynthesisUiState.Error(parsed.second ?: "خطا در تولید گفتار با Pokka Mini")
+                    }
                     onFinished?.invoke(null)
                 }
             } catch (e: Throwable) {
-                _state.value = SynthesisUiState.Error(e.message ?: "خطا در پخش صوت استریم")
+                if (!PokkaNativeHost.isRunCancelled(runId) && currentRunId == runId) {
+                    _state.value = SynthesisUiState.Error(e.message ?: "خطا در پخش صوت استریم")
+                }
                 onFinished?.invoke(null)
             } finally {
                 if (activeTrack === track) activeTrack = null
@@ -252,8 +234,7 @@ class PokkaTtsEngine(private val context: Context) {
         voicePreset: PokkaVoicePreset,
         settings: PokkaSettings,
     ): Result<Pair<File, PokkaGenStats>> = withContext(Dispatchers.IO) {
-        val handle = nativeHandle
-        if (handle == 0L) {
+        if (PokkaNativeHost.currentHandle() == 0L) {
             return@withContext Result.failure(IllegalStateException("موتور Pokka Mini هنوز آماده نیست."))
         }
         if (processedText.isBlank()) {
@@ -261,6 +242,8 @@ class PokkaTtsEngine(private val context: Context) {
         }
 
         stopAll()
+        val runId = PokkaNativeHost.nextRunId()
+        currentRunId = runId
         val p = settings.parameters
         val tempDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val tempFile = File(tempDir, "pokka_${System.currentTimeMillis()}.wav")
@@ -269,28 +252,37 @@ class PokkaTtsEngine(private val context: Context) {
         try {
             var writerOpen = true
             val statsJson = WavWriter(tempFile, SAMPLE_RATE_HZ, 1).use { writer ->
-                PokkaNative.nativeStreamSynthesize(
-                    handle = handle,
-                    text = processedText,
-                    lang = voicePreset.lang,
-                    variety = voicePreset.variety,
-                    voiceId = voicePreset.id,
-                    temp = p.temp,
-                    eosThreshold = p.eosThreshold,
-                    stepsAfterEos = p.stepsAfterEos,
-                    minStepsBeforeEos = p.minStepsBeforeEos,
-                    maxSteps = p.maxSteps,
-                    chunkFrames = p.chunkFrames,
-                    seed = p.seed,
-                ) { pcm, chunkIdx, chunkTotal ->
-                    _state.value = SynthesisUiState.SynthesizingFile(chunkIdx, chunkTotal)
-                    if (writerOpen) {
-                        writer.writeSamples(pcm)
+                PokkaNativeHost.runSerializedSynthesis(runId) { handle ->
+                    PokkaNative.nativeStreamSynthesize(
+                        handle = handle,
+                        text = processedText,
+                        lang = voicePreset.lang,
+                        variety = voicePreset.variety,
+                        voiceId = voicePreset.id,
+                        temp = p.temp,
+                        eosThreshold = p.eosThreshold,
+                        stepsAfterEos = p.stepsAfterEos,
+                        minStepsBeforeEos = p.minStepsBeforeEos,
+                        maxSteps = p.maxSteps,
+                        chunkFrames = p.chunkFrames,
+                        seed = p.seed,
+                    ) { pcm, chunkIdx, chunkTotal ->
+                        if (PokkaNativeHost.isRunCancelled(runId)) return@nativeStreamSynthesize false
+                        _state.value = SynthesisUiState.SynthesizingFile(chunkIdx, chunkTotal)
+                        if (writerOpen) {
+                            writer.writeSamples(pcm)
+                        }
+                        !PokkaNativeHost.isRunCancelled(runId)
                     }
-                    true
                 }
             }
             writerOpen = false
+
+            if (statsJson == null || PokkaNativeHost.isRunCancelled(runId)) {
+                tempFile.delete()
+                if (currentRunId == runId) _state.value = SynthesisUiState.Idle
+                return@withContext Result.failure(IllegalStateException("تولید فایل متوقف شد."))
+            }
 
             val (stats, errMsg) = parseGenStats(statsJson)
             if (stats != null && tempFile.exists() && tempFile.length() > 44L) {
@@ -362,9 +354,9 @@ class PokkaTtsEngine(private val context: Context) {
     }
 
     fun stopAll() {
-        val h = nativeHandle
-        if (h != 0L) {
-            PokkaNative.nativeCancel(h)
+        val runId = currentRunId
+        if (runId != 0L) {
+            PokkaNativeHost.cancelRun(runId)
         }
         activeTrack = null
         activeJob?.cancel()
@@ -384,11 +376,7 @@ class PokkaTtsEngine(private val context: Context) {
     }
 
     fun release() {
+        // Keep shared PokkaNativeHost alive so PokkaTtsService and fast re-entry stay warm.
         stopAll()
-        val h = nativeHandle
-        nativeHandle = 0L
-        if (h != 0L) {
-            PokkaNative.nativeRelease(h)
-        }
     }
 }

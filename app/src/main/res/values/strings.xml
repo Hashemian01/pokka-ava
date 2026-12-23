@@ -50,6 +50,9 @@
     <string name="settings_text_processing_title">پیش‌پردازش متن</string>
     <string name="settings_theme_title">ظاهر برنامه</string>
     <string name="settings_model_bundle_title">محتویات بسته داخلی pokka-mini-q8</string>
+    <string name="settings_system_tts_title">موتور پیش‌فرض TTS اندروید</string>
+    <string name="settings_system_tts_desc">پوکا آوا اکنون به‌صورت یک سرویس استاندارد TextToSpeechService ثبت شده است تا سایر برنامه‌ها نیز بتوانند از موتور آفلاین Pokka Mini و صدای فارسی آن استفاده کنند. انتخاب موتور پیش‌فرض از طریق تنظیمات سیستم اندروید انجام می‌شود (درخواست‌های هم‌زمان به‌صورت صفی اجرا می‌شوند).</string>
+    <string name="settings_open_system_tts">باز کردن تنظیمات TTS اندروید</string>
 
     <!-- Content descriptions -->
     <string name="cd_app_logo">نشان برنامه پوکا آوا</string>

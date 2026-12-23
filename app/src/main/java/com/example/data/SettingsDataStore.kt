@@ -36,7 +36,6 @@ class SettingsDataStore(private val context: Context) {
         val PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
 
         val STRIP_EMOJIS = booleanPreferencesKey("text_strip_emojis")
-        val NORMALIZE_DIGITS = booleanPreferencesKey("text_normalize_digits")
         val DICTIONARY_ENABLED = booleanPreferencesKey("dict_enabled")
     }
 
@@ -58,7 +57,6 @@ class SettingsDataStore(private val context: Context) {
             defaultSaveDisplayName = prefs[Keys.SAVE_DISPLAY_NAME] ?: "پوشه داخلی برنامه (Music/PokkaAva)",
             filenamePrefix = prefs[Keys.FILENAME_PREFIX] ?: "pokka_mini_fa",
             stripEmojisAndSymbols = prefs[Keys.STRIP_EMOJIS] ?: true,
-            normalizePersianDigits = prefs[Keys.NORMALIZE_DIGITS] ?: true,
             dictionaryEnabled = prefs[Keys.DICTIONARY_ENABLED] ?: true,
             themeMode = AppThemeMode.fromKey(prefs[Keys.THEME_MODE]),
         )
@@ -115,12 +113,10 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun updateTextFlags(
         stripEmojis: Boolean? = null,
-        normalizeDigits: Boolean? = null,
         dictionaryEnabled: Boolean? = null,
     ) {
         context.pokkaDataStore.edit { prefs ->
             stripEmojis?.let { prefs[Keys.STRIP_EMOJIS] = it }
-            normalizeDigits?.let { prefs[Keys.NORMALIZE_DIGITS] = it }
             dictionaryEnabled?.let { prefs[Keys.DICTIONARY_ENABLED] = it }
         }
     }

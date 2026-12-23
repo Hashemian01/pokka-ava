@@ -25,9 +25,14 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,11 +67,14 @@ fun HistoryScreen(
     onPlay: (SynthesisHistoryEntity) -> Unit,
     onShare: (SynthesisHistoryEntity) -> Unit,
     onLoadToEditor: (SynthesisHistoryEntity) -> Unit,
-    onDelete: (SynthesisHistoryEntity) -> Unit,
-    onClearAll: () -> Unit,
+    onDelete: (SynthesisHistoryEntity, Boolean) -> Unit,
+    onClearAll: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirmClear by remember { mutableStateOf(false) }
+    var deleteFilesOnClear by remember { mutableStateOf(false) }
+    var pendingDeleteItem by remember { mutableStateOf<SynthesisHistoryEntity?>(null) }
+    var deleteFileForSingleItem by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -87,7 +95,10 @@ fun HistoryScreen(
             )
             if (items.isNotEmpty()) {
                 TextButton(
-                    onClick = { confirmClear = true },
+                    onClick = {
+                        deleteFilesOnClear = false
+                        confirmClear = true
+                    },
                     modifier = Modifier.testTag("history_clear_all_button"),
                 ) {
                     Text(
@@ -161,7 +172,14 @@ fun HistoryScreen(
                         onPlay = { onPlay(item) },
                         onShare = { onShare(item) },
                         onLoadToEditor = { onLoadToEditor(item) },
-                        onDelete = { onDelete(item) },
+                        onDelete = {
+                            if (!item.savedFileUri.isNullOrBlank()) {
+                                deleteFileForSingleItem = false
+                                pendingDeleteItem = item
+                            } else {
+                                onDelete(item, false)
+                            }
+                        },
                     )
                 }
             }
@@ -169,25 +187,170 @@ fun HistoryScreen(
     }
 
     if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text("پاک کردن همه موارد؟") },
-            text = { Text("تمام تاریخچه و فایل‌های ذخیره‌شده مرتبط حذف خواهند شد.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmClear = false
-                        onClearAll()
-                    },
-                ) {
-                    Text("حذف همه", color = MaterialTheme.colorScheme.error)
-                }
+        ClearHistoryDialog(
+            title = "پاک کردن تاریخچه",
+            defaultOptionText = "فقط پاک کردن تاریخچه و حفظ فایل‌های صوتی",
+            deleteOptionText = "پاک کردن تاریخچه به همراه تمام فایل‌های صوتی مرتبط",
+            warningText = "هشدار: در صورت فعال کردن این گزینه، تمام فایل‌های صوتی WAV ذخیره‌شدهٔ مرتبط برای همیشه حذف می‌شوند و قابل بازیابی نیستند.",
+            confirmLabel = if (deleteFilesOnClear) "حذف تاریخچه و فایل‌ها" else "پاک کردن تاریخچه",
+            deleteAudioChecked = deleteFilesOnClear,
+            onCheckedChange = { deleteFilesOnClear = it },
+            onConfirm = {
+                val shouldDeleteFiles = deleteFilesOnClear
+                confirmClear = false
+                deleteFilesOnClear = false
+                onClearAll(shouldDeleteFiles)
             },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("انصراف") }
+            onDismiss = {
+                confirmClear = false
+                deleteFilesOnClear = false
             },
         )
     }
+
+    pendingDeleteItem?.let { item ->
+        ClearHistoryDialog(
+            title = "حذف مورد از تاریخچه",
+            defaultOptionText = "فقط حذف از تاریخچه و حفظ فایل صوتی",
+            deleteOptionText = "حذف مورد به همراه فایل صوتی مرتبط",
+            warningText = "هشدار: در صورت فعال کردن این گزینه، فایل «${item.savedFileName.orEmpty()}» برای همیشه حذف می‌شود.",
+            confirmLabel = if (deleteFileForSingleItem) "حذف مورد و فایل" else "حذف از تاریخچه",
+            deleteAudioChecked = deleteFileForSingleItem,
+            onCheckedChange = { deleteFileForSingleItem = it },
+            onConfirm = {
+                val shouldDeleteFile = deleteFileForSingleItem
+                pendingDeleteItem = null
+                deleteFileForSingleItem = false
+                onDelete(item, shouldDeleteFile)
+            },
+            onDismiss = {
+                pendingDeleteItem = null
+                deleteFileForSingleItem = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun ClearHistoryDialog(
+    title: String,
+    defaultOptionText: String,
+    deleteOptionText: String,
+    warningText: String,
+    confirmLabel: String,
+    deleteAudioChecked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = defaultOptionText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (deleteAudioChecked) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (deleteAudioChecked) {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onCheckedChange(!deleteAudioChecked) }
+                        .testTag("history_delete_audio_checkbox_row"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Checkbox(
+                                checked = deleteAudioChecked,
+                                onCheckedChange = onCheckedChange,
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = MaterialTheme.colorScheme.error,
+                                    checkmarkColor = MaterialTheme.colorScheme.onError,
+                                ),
+                                modifier = Modifier.testTag("history_delete_audio_checkbox"),
+                            )
+                            Text(
+                                text = deleteOptionText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (deleteAudioChecked) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = if (deleteAudioChecked) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(16.dp),
+                            )
+                            Text(
+                                text = warningText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (deleteAudioChecked) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = if (deleteAudioChecked) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                ),
+                modifier = Modifier.testTag("history_confirm_clear_button"),
+            ) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("انصراف") }
+        },
+    )
 }
 
 @Composable

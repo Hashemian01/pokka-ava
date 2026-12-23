@@ -22,7 +22,9 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,13 +68,13 @@ fun SettingsScreen(
     bundledFiles: List<BundledFileInfo>,
     onPickSaveFolder: () -> Unit,
     onResetSaveFolder: () -> Unit,
+    onOpenSystemTtsSettings: () -> Unit,
     onUpdateFilenamePrefix: (String) -> Unit,
     onUpdateOutputMode: (OutputMode) -> Unit,
     onUpdateParameters: (PokkaParameters) -> Unit,
     onResetParameters: () -> Unit,
     onUpdateTextFlags: (
         stripEmojis: Boolean?,
-        normalizeDigits: Boolean?,
         dictionaryEnabled: Boolean?,
     ) -> Unit,
     onUpdateTheme: (AppThemeMode) -> Unit,
@@ -205,6 +207,61 @@ fun SettingsScreen(
                                 label = { Text(mode.labelFa) },
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // 1b. Android System Default TTS Engine Integration
+        item {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.RecordVoiceOver,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_system_tts_title),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.settings_system_tts_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = onOpenSystemTtsSettings,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_open_system_tts_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.settings_open_system_tts))
                     }
                 }
             }
@@ -393,19 +450,13 @@ fun SettingsScreen(
                         title = "حذف ایموجی و نمادهای اضافی",
                         subtitle = "پیش از ارسال متن به PokkaFrontend حذف می‌شوند.",
                         checked = settings.stripEmojisAndSymbols,
-                        onCheckedChange = { onUpdateTextFlags(it, null, null) },
-                    )
-                    SettingsSwitchRow(
-                        title = "استانداردسازی اعداد و حروف فارسی",
-                        subtitle = "تبدیل ی/ک عربی و اعداد فارسی/عربی پیش از نرمال‌سازی رسمی.",
-                        checked = settings.normalizePersianDigits,
-                        onCheckedChange = { onUpdateTextFlags(null, it, null) },
+                        onCheckedChange = { onUpdateTextFlags(it, null) },
                     )
                     SettingsSwitchRow(
                         title = "اعمال لغت‌نامه تلفظ اختصاصی",
                         subtitle = "جایگزینی واژه‌های تعریف‌شده در تب لغت‌نامه پیش از توکنایز.",
                         checked = settings.dictionaryEnabled,
-                        onCheckedChange = { onUpdateTextFlags(null, null, it) },
+                        onCheckedChange = { onUpdateTextFlags(null, it) },
                     )
                 }
             }
@@ -558,7 +609,7 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text(
-                        text = "قدرت‌گرفته از موتور رسمی bgub/pokka (نسخه pokka-mini-1.0-q8، runtime خالص Rust — مجوز Apache-2.0) و صدای فارسی Mana-TTS (CC0-1.0). بدون استفاده از Android TTS و بدون نیاز به اینترنت.",
+                        text = "قدرت‌گرفته از موتور رسمی bgub/pokka (نسخه pokka-mini-1.0-q8، runtime خالص Rust — مجوز Apache-2.0) و صدای فارسی Mana-TTS (CC0-1.0). با پشتیبانی از سرویس استاندارد TextToSpeechService اندروید و بدون نیاز به اینترنت.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -13,6 +13,9 @@ interface AppDao {
     @Query("SELECT * FROM synthesis_history ORDER BY createdAtMs DESC")
     fun observeHistory(): Flow<List<SynthesisHistoryEntity>>
 
+    @Query("SELECT * FROM synthesis_history")
+    suspend fun getAllHistoryOnce(): List<SynthesisHistoryEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHistory(entry: SynthesisHistoryEntity): Long
 
@@ -24,6 +27,9 @@ interface AppDao {
 
     @Query("SELECT * FROM pronunciation_entries ORDER BY source ASC")
     fun observePronunciations(): Flow<List<PronunciationEntryEntity>>
+
+    @Query("SELECT * FROM pronunciation_entries ORDER BY source ASC")
+    suspend fun getAllPronunciationsOnce(): List<PronunciationEntryEntity>
 
     @Query("SELECT COUNT(*) FROM pronunciation_entries")
     suspend fun countPronunciations(): Int
