@@ -81,7 +81,7 @@ python3 scripts/strip_mimi.py app/src/main/assets/pokka-mini-q8/model.safetensor
 ## ساخت پروژه (Build)
 
 ### پیش‌نیازها
-- **Android Studio** یا **JDK 17+** همراه با Android SDK (`compileSdk = 37`, `minSdk = 24`)
+- **Android Studio** یا **JDK 17+** همراه با Android SDK (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 24`)
 - کتابخانه‌های `libpokka_jni.so` برای `arm64-v8a` و `x86_64` از پیش در `app/src/main/jniLibs/` قرار دارند و برای بیلد عادی اندروید نیازی به نصب Rust نیست.
 
 ### دستورات ساخت
