@@ -15,7 +15,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -82,6 +87,7 @@ fun SettingsScreen(
 ) {
     var prefixDraft by remember(settings.filenamePrefix) { mutableStateOf(settings.filenamePrefix) }
     var seedDraft by remember(settings.parameters.seed) { mutableStateOf(settings.parameters.seed.toString()) }
+    var showAboutDialog by remember { mutableStateOf(false) }
     val p = settings.parameters
 
     LazyColumn(
@@ -453,8 +459,8 @@ fun SettingsScreen(
                         onCheckedChange = { onUpdateTextFlags(it, null) },
                     )
                     SettingsSwitchRow(
-                        title = "اعمال لغت‌نامه تلفظ اختصاصی",
-                        subtitle = "جایگزینی واژه‌های تعریف‌شده در تب لغت‌نامه پیش از توکنایز.",
+                        title = "اعمال واژه‌نامه تلفظ اختصاصی",
+                        subtitle = "جایگزینی واژه‌های تعریف‌شده در تب واژه‌نامه پیش از توکنایز.",
                         checked = settings.dictionaryEnabled,
                         onCheckedChange = { onUpdateTextFlags(null, it) },
                     )
@@ -520,25 +526,74 @@ fun SettingsScreen(
             }
         }
 
-        // 5. Embedded pokka-mini-q8 Bundle Inventory (100% inside APK)
+        // 5. About Pokka Ava (opens dialog with bundle inventory & attribution)
         item {
             Card(
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showAboutDialog = true }
+                    .testTag("settings_about_button"),
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_about_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "محتویات بسته داخلی، مجوزها و منابع",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        item { Spacer(modifier = Modifier.height(16.dp)) }
+    }
+
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            title = { Text(stringResource(R.string.settings_about_title)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
+                        text = "قدرت‌گرفته از موتور رسمی bgub/pokka (نسخه pokka-mini-1.0-q8، runtime خالص Rust — مجوز Apache-2.0) و صدای فارسی Mana-TTS (CC0-1.0). با پشتیبانی از سرویس استاندارد TextToSpeechService اندروید و بدون نیاز به اینترنت.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    Text(
                         text = stringResource(R.string.settings_model_bundle_title),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
                         text = "تمام وزن‌های مدل، وکودر Pokka Vocos Q8، توکنایزر، دیکشنری‌های frontend، ۳۰ صدای داخلی و کتابخانه بومی libpokka_jni.so درون همین APK بسته‌بندی شده‌اند (بخش Mimi Encoder برای کاهش حجم حذف شده است).",
@@ -547,14 +602,14 @@ fun SettingsScreen(
                     )
                     bundledFiles.forEach { file ->
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
+                                    .padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -590,34 +645,16 @@ fun SettingsScreen(
                         }
                     }
                 }
-            }
-        }
-
-        // 6. License / Attribution
-        item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top,
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showAboutDialog = false },
+                    modifier = Modifier.testTag("settings_about_close_button"),
                 ) {
-                    Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(
-                        text = "قدرت‌گرفته از موتور رسمی bgub/pokka (نسخه pokka-mini-1.0-q8، runtime خالص Rust — مجوز Apache-2.0) و صدای فارسی Mana-TTS (CC0-1.0). با پشتیبانی از سرویس استاندارد TextToSpeechService اندروید و بدون نیاز به اینترنت.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text("بستن")
                 }
-            }
-        }
-
-        item { Spacer(modifier = Modifier.height(16.dp)) }
+            },
+        )
     }
 }
 

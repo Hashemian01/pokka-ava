@@ -20,7 +20,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -31,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,12 +54,16 @@ fun DictionaryScreen(
     dictionaryEnabled: Boolean,
     onToggleDictionaryEnabled: (Boolean) -> Unit,
     onAddEntry: (String, String) -> Unit,
+    onEditEntry: (PronunciationEntryEntity, String, String) -> Unit,
     onToggleEntry: (PronunciationEntryEntity) -> Unit,
     onDeleteEntry: (PronunciationEntryEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var sourceInput by remember { mutableStateOf("") }
     var replacementInput by remember { mutableStateOf("") }
+    var editingEntry by remember { mutableStateOf<PronunciationEntryEntity?>(null) }
+    var editSource by remember { mutableStateOf("") }
+    var editReplacement by remember { mutableStateOf("") }
 
     LazyColumn(
         modifier = modifier
@@ -239,6 +246,20 @@ fun DictionaryScreen(
                             checked = entry.enabled,
                             onCheckedChange = { onToggleEntry(entry) },
                         )
+                        IconButton(
+                            onClick = {
+                                editSource = entry.source
+                                editReplacement = entry.replacement
+                                editingEntry = entry
+                            },
+                            modifier = Modifier.testTag("dict_edit_${entry.id}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.cd_edit_item),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                         IconButton(onClick = { onDeleteEntry(entry) }) {
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,
@@ -251,5 +272,53 @@ fun DictionaryScreen(
             }
         }
         item { Spacer(modifier = Modifier.height(16.dp)) }
+    }
+
+    editingEntry?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { editingEntry = null },
+            title = { Text("ویرایش قانون تلفظ") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editSource,
+                        onValueChange = { editSource = it },
+                        label = { Text(stringResource(R.string.dict_source_label)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dict_edit_source_input"),
+                    )
+                    OutlinedTextField(
+                        value = editReplacement,
+                        onValueChange = { editReplacement = it },
+                        label = { Text(stringResource(R.string.dict_target_label)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dict_edit_target_input"),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onEditEntry(entry, editSource, editReplacement)
+                        editingEntry = null
+                    },
+                    enabled = editSource.isNotBlank() && editReplacement.isNotBlank(),
+                    modifier = Modifier.testTag("dict_edit_save_button"),
+                ) {
+                    Text("ذخیره")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingEntry = null }) {
+                    Text("انصراف")
+                }
+            },
+        )
     }
 }

@@ -241,6 +241,7 @@ private fun PokkaAvaApp(viewModel: MainViewModel) {
                                     viewModel.updateTextFlags(dictionaryEnabled = enabled)
                                 },
                                 onAddEntry = viewModel::addPronunciation,
+                                onEditEntry = viewModel::updatePronunciation,
                                 onToggleEntry = viewModel::togglePronunciation,
                                 onDeleteEntry = viewModel::deletePronunciation,
                             )

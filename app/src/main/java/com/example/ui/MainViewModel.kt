@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
 enum class AppDestination(val route: String, val labelFa: String) {
     STUDIO("studio", "تبدیل متن"),
     HISTORY("history", "تاریخچه"),
-    DICTIONARY("dictionary", "لغت‌نامه"),
+    DICTIONARY("dictionary", "واژه‌نامه"),
     SETTINGS("settings", "تنظیمات"),
 }
 
@@ -390,6 +390,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     source = cleanSource,
                     replacement = cleanReplacement,
                     enabled = true,
+                ),
+            )
+        }
+    }
+
+    fun updatePronunciation(
+        entry: PronunciationEntryEntity,
+        newSource: String,
+        newReplacement: String,
+    ) {
+        val cleanSource = newSource.trim()
+        val cleanReplacement = newReplacement.trim()
+        if (cleanSource.isEmpty() || cleanReplacement.isEmpty()) return
+        viewModelScope.launch {
+            appDao.updatePronunciation(
+                entry.copy(
+                    source = cleanSource,
+                    replacement = cleanReplacement,
                 ),
             )
         }

@@ -5,7 +5,7 @@
     <!-- Navigation -->
     <string name="nav_studio">تبدیل متن</string>
     <string name="nav_history">تاریخچه</string>
-    <string name="nav_dictionary">لغت‌نامه</string>
+    <string name="nav_dictionary">واژه‌نامه</string>
     <string name="nav_settings">تنظیمات</string>
 
     <!-- Studio Screen -->
@@ -30,14 +30,14 @@
     <string name="history_clear_all">پاک کردن همه</string>
 
     <!-- Dictionary Screen -->
-    <string name="dict_title">لغت‌نامه تلفظ</string>
-    <string name="dict_enable_label">اعمال لغت‌نامه پیش از توکنایز</string>
+    <string name="dict_title">واژه‌نامه تلفظ</string>
+    <string name="dict_enable_label">اعمال واژه‌نامه پیش از توکنایز</string>
     <string name="dict_enable_desc">واژه‌های خاص و مخفف‌ها پیش از ورود به frontend رسمی Pokka جایگزین می‌شوند.</string>
     <string name="dict_add_title">افزودن قانون تلفظ</string>
     <string name="dict_source_label">واژه اصلی</string>
     <string name="dict_target_label">تلفظ جایگزین</string>
     <string name="dict_btn_add">افزودن</string>
-    <string name="dict_empty_title">لغت‌نامه خالی است</string>
+    <string name="dict_empty_title">واژه‌نامه خالی است</string>
     <string name="dict_empty_subtitle">برای اصلاح تلفظ واژه‌های فنی، یک قانون جدید اضافه کنید.</string>
 
     <!-- Settings Screen -->
@@ -50,6 +50,7 @@
     <string name="settings_text_processing_title">پیش‌پردازش متن</string>
     <string name="settings_theme_title">ظاهر برنامه</string>
     <string name="settings_model_bundle_title">محتویات بسته داخلی pokka-mini-q8</string>
+    <string name="settings_about_title">درباره‌ی پوکا آوا</string>
     <string name="settings_system_tts_title">موتور پیش‌فرض TTS اندروید</string>
     <string name="settings_system_tts_desc">پوکا آوا اکنون به‌صورت یک سرویس استاندارد TextToSpeechService ثبت شده است تا سایر برنامه‌ها نیز بتوانند از موتور آفلاین Pokka Mini و صدای فارسی آن استفاده کنند. انتخاب موتور پیش‌فرض از طریق تنظیمات سیستم اندروید انجام می‌شود (درخواست‌های هم‌زمان به‌صورت صفی اجرا می‌شوند).</string>
     <string name="settings_open_system_tts">باز کردن تنظیمات TTS اندروید</string>
@@ -58,6 +59,7 @@
     <string name="cd_app_logo">نشان برنامه پوکا آوا</string>
     <string name="cd_play_audio">پخش صدا</string>
     <string name="cd_share_audio">اشتراک‌گذاری فایل صوتی</string>
+    <string name="cd_edit_item">ویرایش مورد</string>
     <string name="cd_delete_item">حذف مورد</string>
     <string name="cd_clear_text">پاک کردن متن</string>
     <string name="cd_paste_text">جای‌گذاری متن از حافظه</string>
