@@ -38,7 +38,7 @@
 
 ## منابع و مجوزها
 
-پوکا آوا از موتور متن‌باز [Pokka](https://github.com/bgub/pokka) و مدل [Pokka Mini](https://huggingface.co/bgub/pokka) استفاده می‌کند.
+پوکا آوا از موتور متن‌باز [Pokka](https://github.com/bgub/pokka) و مدل [Pokka Mini](https://huggingface.co/bgub/pokka) استفاده می‌کند. در ساخت Release، workflow مدل رسمی را دریافت می‌کند، وزن‌های استفاده‌نشدهٔ Mimi را حذف و اندازهٔ مدل را بررسی می‌کند؛ APK و هر دو آرشیو منبع شامل مدل آماده‌شده هستند. اگر دریافت یا بررسی مدل یا ساخت APK شکست بخورد، Release منتشر نمی‌شود.
 
 - صدای فارسی: [Mana-TTS](https://github.com/MahtaFetrat/Mana-TTS) – مجوز CC0-1.0
 - اطلاعات مجوز صداهای آماده: [فهرست مجوزها](app/src/main/assets/pokka-mini-q8/voices/ATTRIBUTION.md)

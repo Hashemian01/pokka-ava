@@ -30,6 +30,16 @@ jobs:
       - name: Install Android 36 platform
         run: sdkmanager "platforms;android-36"
 
+      - name: Download and prepare TTS model
+        run: |
+          set -euo pipefail
+          model="app/src/main/assets/pokka-mini-q8/model.safetensors"
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 30 \
+            --output "$model" \
+            "https://huggingface.co/bgub/pokka/resolve/main/pokka-mini-q8/model.safetensors?download=true"
+          python3 scripts/strip_mimi.py "$model"
+          test "$(stat -c%s "$model")" -eq 131976892
+
       - name: Build signed APKs
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -53,6 +63,19 @@ jobs:
           ./gradlew --no-daemon clean :app:assembleRelease -PpokkaAbi=arm64-v8a
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/arm64.apk"
 
+          python3 - "$RUNNER_TEMP/universal.apk" "$RUNNER_TEMP/arm64.apk" <<'PY'
+          import sys
+          import zipfile
+
+          model_path = "assets/pokka-mini-q8/model.safetensors"
+          expected_size = 131976892
+          for apk_path in sys.argv[1:]:
+              with zipfile.ZipFile(apk_path) as apk:
+                  model = apk.getinfo(model_path)
+                  if model.file_size != expected_size:
+                      raise SystemExit(f"{apk_path} contains an unexpected model size: {model.file_size}")
+          PY
+
       - name: Package source archives
         env:
           RELEASE_TAG: ${{ github.ref_name }}
@@ -65,6 +88,9 @@ jobs:
 
           root = f"pokka-ava-{os.environ['RELEASE_TAG']}"
           files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          model = "app/src/main/assets/pokka-mini-q8/model.safetensors"
+          if model not in files:
+              files.append(model)
           with (
               zipfile.ZipFile("sourcecode.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as zip_archive,
               tarfile.open("sourcecode.tar.gz", "w:gz", compresslevel=1) as tar_archive,
@@ -74,12 +100,21 @@ jobs:
                       archive_path = f"{root}/{path}"
                       zip_archive.write(path, archive_path)
                       tar_archive.add(path, arcname=archive_path)
+
+          model_path = f"{root}/app/src/main/assets/pokka-mini-q8/model.safetensors"
+          with zipfile.ZipFile("sourcecode.zip") as archive:
+              if archive.getinfo(model_path).file_size != 131976892:
+                  raise SystemExit("sourcecode.zip is missing the prepared model")
+          with tarfile.open("sourcecode.tar.gz", "r:gz") as archive:
+              if archive.getmember(model_path).size != 131976892:
+                  raise SystemExit("sourcecode.tar.gz is missing the prepared model")
           PY
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             ${{ runner.temp }}/universal.apk
             ${{ runner.temp }}/arm64.apk
