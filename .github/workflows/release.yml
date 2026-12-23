@@ -53,21 +53,27 @@ jobs:
           ./gradlew --no-daemon clean :app:assembleRelease -PpokkaAbi=arm64-v8a
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/pokka-ava-arm64.apk"
 
-      - name: Package source code
+      - name: Package source archives
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           python3 - <<'PY'
           import os
           import subprocess
+          import tarfile
           import zipfile
 
           root = f"pokka-ava-{os.environ['RELEASE_TAG']}"
           files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
-          with zipfile.ZipFile("sourcecode.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-              for path in files:
-                  if path and os.path.isfile(path):
-                      archive.write(path, f"{root}/{path}")
+          with (
+              zipfile.ZipFile("sourcecode.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as zip_archive,
+              tarfile.open("sourcecode.tar.gz", "w:gz", compresslevel=1) as tar_archive,
+          ):
+              for path in filter(None, files):
+                  if os.path.isfile(path):
+                      archive_path = f"{root}/{path}"
+                      zip_archive.write(path, archive_path)
+                      tar_archive.add(path, arcname=archive_path)
           PY
 
       - name: Publish GitHub Release
@@ -78,3 +84,4 @@ jobs:
             ${{ runner.temp }}/pokka-ava-universal.apk
             ${{ runner.temp }}/pokka-ava-arm64.apk
             sourcecode.zip
+            sourcecode.tar.gz

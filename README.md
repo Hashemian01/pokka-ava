@@ -98,8 +98,14 @@ python3 scripts/strip_mimi.py app/src/main/assets/pokka-mini-q8/model.safetensor
 ### امضای نسخهٔ Release
 برای ساخت Release امضاشده، متغیرهای محیطی `KEYSTORE_PATH`، `STORE_PASSWORD` و `KEY_PASSWORD` را تنظیم کنید (هیچ کلید یا رمز عبوری داخل کد ذخیره نشده است).
 
+اگر keystore ندارید، با JDK یک کلید جدید بسازید و رمزها را در جای امن نگه دارید:
+```bash
+keytool -genkeypair -v -keystore upload-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+این فایل را commit نکنید. برای اولین انتشار می‌توانید از کلید تازه استفاده کنید؛ برای نسخه‌های بعدی باید دقیقاً همان keystore و رمزها را نگه دارید، وگرنه کاربران نمی‌توانند APK جدید را به‌روزرسانی کنند.
+
 ### انتشار خودکار در GitHub Releases
-فایل `.github/workflows/release.yml` با push کردن هر تگ `v*` دو APK امضاشده (یونیورسال و فقط `arm64-v8a`) و `sourcecode.zip` را می‌سازد و در GitHub Release همان تگ قرار می‌دهد. این workflow فایل‌های Git LFS را هم پیش از build دریافت می‌کند.
+فایل `.github/workflows/release.yml` با push کردن هر تگ `v*` دو APK امضاشده (یونیورسال و فقط `arm64-v8a`) و فایل‌های `sourcecode.zip` و `sourcecode.tar.gz` را می‌سازد و در GitHub Release همان تگ قرار می‌دهد. این workflow فایل‌های Git LFS را هم پیش از build دریافت می‌کند. GitHub علاوه بر این، آرشیوهای خودکار Source code را نیز برای تگ منتشرشده نمایش می‌دهد.
 
 در تنظیمات مخزن، این GitHub Actions secrets را اضافه کنید:
 - `ANDROID_KEYSTORE_BASE64`: محتوای Base64 فایل keystore؛ در Linux با `base64 -w 0 upload-key.jks` تولید می‌شود.
