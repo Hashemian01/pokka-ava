@@ -98,6 +98,20 @@ python3 scripts/strip_mimi.py app/src/main/assets/pokka-mini-q8/model.safetensor
 ### امضای نسخهٔ Release
 برای ساخت Release امضاشده، متغیرهای محیطی `KEYSTORE_PATH`، `STORE_PASSWORD` و `KEY_PASSWORD` را تنظیم کنید (هیچ کلید یا رمز عبوری داخل کد ذخیره نشده است).
 
+### انتشار خودکار در GitHub Releases
+فایل `.github/workflows/release.yml` با push کردن هر تگ `v*` دو APK امضاشده (یونیورسال و فقط `arm64-v8a`) و `sourcecode.zip` را می‌سازد و در GitHub Release همان تگ قرار می‌دهد. این workflow فایل‌های Git LFS را هم پیش از build دریافت می‌کند.
+
+در تنظیمات مخزن، این GitHub Actions secrets را اضافه کنید:
+- `ANDROID_KEYSTORE_BASE64`: محتوای Base64 فایل keystore؛ در Linux با `base64 -w 0 upload-key.jks` تولید می‌شود.
+- `ANDROID_STORE_PASSWORD`: رمز keystore.
+- `ANDROID_KEY_PASSWORD`: رمز کلید با alias `upload`.
+
+از همان keystore نسخه‌های قبلی استفاده کنید تا نصب به‌روزرسانی‌ها ممکن بماند. سپس برای انتشار نسخهٔ `v1.0.0`:
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
 ### بازسازی کتابخانهٔ بومی Rust (اختیاری)
 در صورت تغییر `native/pokka-android/src/lib.rs`، پوشهٔ `pokka-android` را درون workspace مخزن [bgub/pokka](https://github.com/bgub/pokka) (`rust/`) قرار دهید و با Android NDK برای هدف‌های `aarch64-linux-android` و `x86_64-linux-android` (با فلگ `-C link-arg=-Wl,-z,max-page-size=16384`) کامپایل و در `app/src/main/jniLibs/` جایگزین کنید.
 
