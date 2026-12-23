@@ -1,0 +1,62 @@
+<resources>
+    <string name="app_name">پوکا آوا</string>
+    <string name="app_subtitle">موتور رسمی Pokka Mini Q8 (آفلاین)</string>
+
+    <!-- Navigation -->
+    <string name="nav_studio">تبدیل متن</string>
+    <string name="nav_history">تاریخچه</string>
+    <string name="nav_dictionary">لغت‌نامه</string>
+    <string name="nav_settings">تنظیمات</string>
+
+    <!-- Studio Screen -->
+    <string name="studio_input_hint">متن فارسی یا هر یک از ۱۵ زبان Pokka Mini را بنویسید…</string>
+    <string name="studio_input_label">متن ورودی</string>
+    <string name="studio_btn_play_stream">پخش استریم</string>
+    <string name="studio_btn_stop">توقف</string>
+    <string name="studio_btn_save_wav">ذخیره فایل WAV</string>
+    <string name="studio_samples_title">نمونه متن سریع</string>
+    <string name="studio_voice_section">گوینده و صدا</string>
+    <string name="studio_quick_params">پارامترهای مدل Pokka Mini</string>
+    <string name="studio_mode_label">حالت خروجی پیش‌فرض</string>
+    <string name="studio_preview_normalized">پیش‌نمایش خروجی Pokka Frontend</string>
+    <string name="studio_synthesizing">در حال تولید فایل WAV…</string>
+    <string name="studio_ready">آماده برای تولید صوت کاملاً آفلاین</string>
+
+    <!-- History Screen -->
+    <string name="history_title">تاریخچه و فایل‌ها</string>
+    <string name="history_search_hint">جستجو در متن‌ها…</string>
+    <string name="history_empty_title">هنوز موردی ذخیره نشده</string>
+    <string name="history_empty_subtitle">متن‌هایی که با Pokka Mini پخش یا ذخیره کنید اینجا ثبت می‌شوند.</string>
+    <string name="history_clear_all">پاک کردن همه</string>
+
+    <!-- Dictionary Screen -->
+    <string name="dict_title">لغت‌نامه تلفظ</string>
+    <string name="dict_enable_label">اعمال لغت‌نامه پیش از توکنایز</string>
+    <string name="dict_enable_desc">واژه‌های خاص و مخفف‌ها پیش از ورود به frontend رسمی Pokka جایگزین می‌شوند.</string>
+    <string name="dict_add_title">افزودن قانون تلفظ</string>
+    <string name="dict_source_label">واژه اصلی</string>
+    <string name="dict_target_label">تلفظ جایگزین</string>
+    <string name="dict_btn_add">افزودن</string>
+    <string name="dict_empty_title">لغت‌نامه خالی است</string>
+    <string name="dict_empty_subtitle">برای اصلاح تلفظ واژه‌های فنی، یک قانون جدید اضافه کنید.</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_save_location_title">محل ذخیره‌ی پیش‌فرض فایل‌ها</string>
+    <string name="settings_choose_folder">انتخاب پوشه</string>
+    <string name="settings_reset_folder">بازنشانی</string>
+    <string name="settings_filename_prefix">پیشوند نام فایل</string>
+    <string name="settings_model_params_title">پارامترهای واقعی pokka-mini-1.0-q8</string>
+    <string name="settings_text_processing_title">پیش‌پردازش متن</string>
+    <string name="settings_theme_title">ظاهر برنامه</string>
+    <string name="settings_model_bundle_title">محتویات بسته داخلی pokka-mini-q8</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_app_logo">نشان برنامه پوکا آوا</string>
+    <string name="cd_play_audio">پخش صدا</string>
+    <string name="cd_share_audio">اشتراک‌گذاری فایل صوتی</string>
+    <string name="cd_delete_item">حذف مورد</string>
+    <string name="cd_clear_text">پاک کردن متن</string>
+    <string name="cd_paste_text">جای‌گذاری متن از حافظه</string>
+    <string name="cd_load_text">بارگذاری متن در ویرایشگر</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "پوکا آوا",
+  "description": "برنامه آفلاین تبدیل متن فارسی به صوت با موتور رسمی Pokka Mini Q8 (pokka-mini-1.0-q8) و کتابخانه بومی Rust برای اندروید؛ شامل تمام وزن‌های مدل، ۳۰ صدای داخلی و پخش استریم زنده.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

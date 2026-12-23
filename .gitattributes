@@ -1,0 +1,2 @@
+# Track large model weights (>100 MB) with Git LFS for GitHub compatibility
+*.safetensors filter=lfs diff=lfs merge=lfs -text
