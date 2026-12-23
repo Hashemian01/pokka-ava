@@ -27,8 +27,8 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android 37 platform
-        run: sdkmanager --channel=3 "platforms;android-37"
+      - name: Install Android 36 platform
+        run: sdkmanager "platforms;android-36"
 
       - name: Build signed APKs
         env:
