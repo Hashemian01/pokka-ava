@@ -1,0 +1,89 @@
+name: Build test APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source and Git LFS files
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android 36 platform
+        run: sdkmanager "platforms;android-36"
+
+      - name: Download and prepare TTS model
+        run: |
+          set -euo pipefail
+          model="app/src/main/assets/pokka-mini-q8/model.safetensors"
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 30 \
+            --output "$model" \
+            "https://huggingface.co/bgub/pokka/resolve/main/pokka-mini-q8/model.safetensors?download=true"
+          python3 scripts/strip_mimi.py "$model"
+          test "$(stat -c%s "$model")" -eq 131976892
+
+      - name: Create temporary debug signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storetype JKS \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon clean :app:assembleDebug
+
+      - name: Verify model and bundled assets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          assets_root = Path("app/src/main/assets")
+          apk_path = Path("app/build/outputs/apk/debug/app-debug.apk")
+          model_path = "assets/pokka-mini-q8/model.safetensors"
+          expected_model_size = 131976892
+
+          with zipfile.ZipFile(apk_path) as apk:
+              model = apk.getinfo(model_path)
+              if model.file_size != expected_model_size:
+                  raise SystemExit(f"APK contains a model of unexpected size: {model.file_size}")
+
+              packaged = set(apk.namelist())
+              expected = {
+                  f"assets/{path.relative_to(assets_root).as_posix()}"
+                  for path in assets_root.rglob("*")
+                  if path.is_file()
+              }
+              missing = sorted(expected - packaged)
+              if missing:
+                  raise SystemExit("APK is missing bundled assets: " + ", ".join(missing))
+          PY
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pokka-ava-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
