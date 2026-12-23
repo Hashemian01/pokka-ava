@@ -6,7 +6,7 @@
 
 تمام مدل تبدیل متن به گفتار و صداهای آماده داخل برنامه قرار دارند؛ بنابراین پس از نصب، برای تولید صدا به اینترنت یا دانلود جداگانهٔ مدل نیاز ندارید.
 
-<img width="495" height="1057" alt="image" src="https://github.com/user-attachments/assets/6a5b1d31-4a10-445a-b975-a3555deb665b" />
+<img width="1217" height="1293" alt="Pokka Ava App on Smartphone" src="https://github.com/user-attachments/assets/be552e59-134a-4e24-8f56-584d12fed634" />
 
 
 ## امکانات
@@ -25,7 +25,7 @@
 
 برای دریافت آخرین نسخه به صفحهٔ انتشار برنامه در گیت‌هاب بروید:
 
-**[دانلود پوکا آوا – نسخهٔ v1.0.0](https://github.com/Hashemian01/pokka-ava/releases/latest)**
+**[دانلود آخرین نسخه‌ی پوکا آوا](https://github.com/Hashemian01/pokka-ava/releases/latest)**
 
 دو نسخهٔ نصب در دسترس است:
 
