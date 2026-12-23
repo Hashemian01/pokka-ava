@@ -14,7 +14,9 @@ import com.example.data.PokkaVoicePreset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +24,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 sealed interface SynthesisUiState {
     data object Idle : SynthesisUiState
@@ -50,6 +55,19 @@ class PokkaTtsEngine(private val context: Context) {
 
     companion object {
         const val SAMPLE_RATE_HZ = PokkaNativeHost.SAMPLE_RATE_HZ
+        private const val PCM_QUEUE_CAPACITY = 32
+        private const val QUEUE_POLL_TIMEOUT_MS = 50L
+        private const val MAX_DRAIN_WAIT_MS = 900L
+    }
+
+    private sealed interface PcmQueueItem {
+        data class Audio(
+            val samples: ShortArray,
+            val chunkIndex: Int,
+            val chunkTotal: Int,
+        ) : PcmQueueItem
+
+        data object EndOfStream : PcmQueueItem
     }
 
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -70,6 +88,9 @@ class PokkaTtsEngine(private val context: Context) {
 
     @Volatile
     private var activeTrack: AudioTrack? = null
+
+    @Volatile
+    private var activePlaybackAborted: AtomicBoolean? = null
 
     @Volatile
     private var currentRunId: Long = 0L
@@ -160,12 +181,70 @@ class PokkaTtsEngine(private val context: Context) {
                 }
             }
 
+            val playbackAborted = AtomicBoolean(false)
+            val pcmQueue = LinkedBlockingQueue<PcmQueueItem>(PCM_QUEUE_CAPACITY)
             activeTrack = track
+            activePlaybackAborted = playbackAborted
             var totalSamples = 0L
             _state.value = SynthesisUiState.Streaming(1, 1, 0L)
 
+            fun shouldAbort(): Boolean =
+                playbackAborted.get() || activeTrack !== track || PokkaNativeHost.isRunCancelled(runId)
+
+            var consumerJob: Job? = null
             try {
                 track.play()
+                consumerJob = launch(Dispatchers.IO) {
+                    var reachedEndOfStream = false
+                    while (!shouldAbort()) {
+                        val item = pcmQueue.poll(QUEUE_POLL_TIMEOUT_MS, TimeUnit.MILLISECONDS) ?: continue
+                        when (item) {
+                            PcmQueueItem.EndOfStream -> {
+                                reachedEndOfStream = true
+                                break
+                            }
+                            is PcmQueueItem.Audio -> {
+                                _state.value = SynthesisUiState.Streaming(
+                                    item.chunkIndex,
+                                    item.chunkTotal,
+                                    totalSamples,
+                                )
+                                var written = 0
+                                val pcm = item.samples
+                                while (written < pcm.size && !shouldAbort()) {
+                                    val n = runCatching {
+                                        track.write(
+                                            pcm,
+                                            written,
+                                            pcm.size - written,
+                                            AudioTrack.WRITE_BLOCKING,
+                                        )
+                                    }.getOrDefault(-1)
+                                    if (n <= 0) {
+                                        playbackAborted.set(true)
+                                        break
+                                    }
+                                    written += n
+                                }
+                                totalSamples += written
+                            }
+                        }
+                    }
+
+                    // Let the final buffered audio drain naturally on normal completion.
+                    if (reachedEndOfStream && !shouldAbort() && totalSamples > 0L) {
+                        runCatching { track.stop() }
+                        val deadlineMs = System.currentTimeMillis() + MAX_DRAIN_WAIT_MS
+                        while (!shouldAbort() && System.currentTimeMillis() < deadlineMs) {
+                            val playedFrames = runCatching {
+                                track.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+                            }.getOrDefault(totalSamples)
+                            if (playedFrames >= totalSamples) break
+                            delay(20L)
+                        }
+                    }
+                }
+
                 val statsJson = PokkaNativeHost.runSerializedSynthesis(runId) { handle ->
                     PokkaNative.nativeStreamSynthesize(
                         handle = handle,
@@ -181,22 +260,20 @@ class PokkaTtsEngine(private val context: Context) {
                         chunkFrames = p.chunkFrames,
                         seed = p.seed,
                     ) { pcm, chunkIdx, chunkTotal ->
-                        if (activeTrack !== track || PokkaNativeHost.isRunCancelled(runId)) {
-                            return@nativeStreamSynthesize false
+                        if (shouldAbort()) return@nativeStreamSynthesize false
+                        val item = PcmQueueItem.Audio(pcm, chunkIdx, chunkTotal)
+                        while (!shouldAbort()) {
+                            if (pcmQueue.offer(item, QUEUE_POLL_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                                return@nativeStreamSynthesize true
+                            }
                         }
-                        _state.value = SynthesisUiState.Streaming(chunkIdx, chunkTotal, totalSamples)
-                        var written = 0
-                        while (written < pcm.size && activeTrack === track && !PokkaNativeHost.isRunCancelled(runId)) {
-                            val n = track.write(pcm, written, pcm.size - written, AudioTrack.WRITE_BLOCKING)
-                            if (n <= 0) return@nativeStreamSynthesize false
-                            written += n
-                        }
-                        totalSamples += pcm.size
-                        activeTrack === track && !PokkaNativeHost.isRunCancelled(runId)
+                        false
                     }
                 }
 
                 if (statsJson == null || PokkaNativeHost.isRunCancelled(runId)) {
+                    playbackAborted.set(true)
+                    consumerJob.join()
                     if (currentRunId == runId) _state.value = SynthesisUiState.Idle
                     onFinished?.invoke(null)
                     return@launch
@@ -204,25 +281,41 @@ class PokkaTtsEngine(private val context: Context) {
 
                 val parsed = parseGenStats(statsJson)
                 if (parsed.first != null) {
+                    // Signal consumer to drain remaining queued chunks after releasing native lock.
+                    while (!shouldAbort()) {
+                        if (pcmQueue.offer(PcmQueueItem.EndOfStream, QUEUE_POLL_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                            break
+                        }
+                    }
+                    consumerJob.join()
                     _lastStats.value = parsed.first
                     if (currentRunId == runId) _state.value = SynthesisUiState.Idle
                     onFinished?.invoke(parsed.first)
                 } else {
+                    playbackAborted.set(true)
+                    consumerJob.join()
                     if (currentRunId == runId) {
                         _state.value = SynthesisUiState.Error(parsed.second ?: "خطا در تولید گفتار با Pokka Mini")
                     }
                     onFinished?.invoke(null)
                 }
             } catch (e: Throwable) {
+                playbackAborted.set(true)
                 if (!PokkaNativeHost.isRunCancelled(runId) && currentRunId == runId) {
                     _state.value = SynthesisUiState.Error(e.message ?: "خطا در پخش صوت استریم")
                 }
                 onFinished?.invoke(null)
             } finally {
-                if (activeTrack === track) activeTrack = null
-                runCatching {
-                    track.stop()
-                    track.release()
+                withContext(NonCancellable) {
+                    playbackAborted.set(true)
+                    consumerJob?.cancel()
+                    consumerJob?.join()
+                    if (activePlaybackAborted === playbackAborted) activePlaybackAborted = null
+                    if (activeTrack === track) activeTrack = null
+                    runCatching {
+                        track.stop()
+                        track.release()
+                    }
                 }
             }
         }
@@ -358,7 +451,14 @@ class PokkaTtsEngine(private val context: Context) {
         if (runId != 0L) {
             PokkaNativeHost.cancelRun(runId)
         }
+        activePlaybackAborted?.set(true)
+        activePlaybackAborted = null
+        val track = activeTrack
         activeTrack = null
+        track?.runCatching {
+            pause()
+            flush()
+        }
         activeJob?.cancel()
         activeJob = null
         mediaPlayer?.runCatching {

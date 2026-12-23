@@ -14,6 +14,9 @@ object PersianTextProcessor {
     )
 
     private val multiSpaceRegex = Regex("[ \\t]+")
+    private val lineBreakNormalizeRegex = Regex("\\r\\n|\\r")
+    private val paragraphBreakRegex = Regex("[ \\t]*\\n(?:[ \\t]*\\n)+[ \\t]*")
+    private val singleNewlineRegex = Regex("\\n+")
 
     fun preprocess(
         rawText: String,
@@ -55,6 +58,14 @@ object PersianTextProcessor {
             }
         }
 
-        return multiSpaceRegex.replace(text, " ").trim()
+        // Collapse single hard-wrapped newlines into spaces so Pokka doesn't insert
+        // a 350 ms paragraph pause mid-sentence; keep blank lines as paragraph breaks.
+        val normalizedBreaks = lineBreakNormalizeRegex.replace(text, "\n")
+        return paragraphBreakRegex.split(normalizedBreaks)
+            .map { para ->
+                multiSpaceRegex.replace(singleNewlineRegex.replace(para, " "), " ").trim()
+            }
+            .filter { it.isNotEmpty() }
+            .joinToString("\n")
     }
 }
