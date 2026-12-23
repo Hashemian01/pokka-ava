@@ -76,40 +76,6 @@ jobs:
                       raise SystemExit(f"{apk_path} contains an unexpected model size: {model.file_size}")
           PY
 
-      - name: Package source archives
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import subprocess
-          import tarfile
-          import zipfile
-
-          root = f"pokka-ava-{os.environ['RELEASE_TAG']}"
-          files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
-          model = "app/src/main/assets/pokka-mini-q8/model.safetensors"
-          if model not in files:
-              files.append(model)
-          with (
-              zipfile.ZipFile("sourcecode.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as zip_archive,
-              tarfile.open("sourcecode.tar.gz", "w:gz", compresslevel=1) as tar_archive,
-          ):
-              for path in filter(None, files):
-                  if os.path.isfile(path):
-                      archive_path = f"{root}/{path}"
-                      zip_archive.write(path, archive_path)
-                      tar_archive.add(path, arcname=archive_path)
-
-          model_path = f"{root}/app/src/main/assets/pokka-mini-q8/model.safetensors"
-          with zipfile.ZipFile("sourcecode.zip") as archive:
-              if archive.getinfo(model_path).file_size != 131976892:
-                  raise SystemExit("sourcecode.zip is missing the prepared model")
-          with tarfile.open("sourcecode.tar.gz", "r:gz") as archive:
-              if archive.getmember(model_path).size != 131976892:
-                  raise SystemExit("sourcecode.tar.gz is missing the prepared model")
-          PY
-
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -118,5 +84,3 @@ jobs:
           files: |
             ${{ runner.temp }}/universal.apk
             ${{ runner.temp }}/arm64.apk
-            sourcecode.zip
-            sourcecode.tar.gz
